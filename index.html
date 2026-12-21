@@ -204,7 +204,7 @@ srcs.forEach(([k,u])=>{const i=new Image();i.onload=()=>{if(++loaded===srcs.leng
 // ================= DATA =================
 const STAGES=[
  {bg:4,arc:'ARC I',villains:'SHADOW PACK',name:'WHISPERING JUNGLE',ground:'#0a1406',soil:'#13200b',edge:'#4a8a2c',tint:'rgba(0,10,0,.38)',fog:[150,220,140],fly:'#eaffa0',sil:'#040903',kind:'woods',
-  foes:[['bloodwolf',3],['maw',2]],boss:'alpha',captain:'packlead'},
+  foes:[['maw',3],['pup',1]],boss:'alpha',captain:'packlead'},
  {bg:0,arc:'ARC II',villains:'ROOT CUBES',name:'ROTTING SWAMP',ground:'#0d120c',soil:'#151c12',edge:'#3c5a2c',tint:'rgba(4,10,8,.42)',fog:[120,170,150],fly:'#b8ff7a',sil:'#060a07',kind:'swamp',
   foes:[['centipede',3],['block',2]],boss:'titan',captain:'blockcap'},
  {bg:5,arc:'ARC III',villains:'EYE SWARM',name:'GLOWSHROOM CAVERN',ground:'#040a18',soil:'#08142a',edge:'#2a8aca',tint:'rgba(0,4,24,.3)',fog:[70,170,255],fly:'#8ae8ff',sil:'#020612',kind:'cave',
@@ -371,7 +371,7 @@ function newGame(){
   coins:0,revived:false,capDone:false,
   p:{x:70,y:GROUND,vx:0,vy:0,face:1,ground:true,jumps:0,hp:FORMS[0].hp,max:FORMS[0].hp,lastHurt:0,inv:0,cd:0,form:0,trail:[],combo:0,lastAtk:-99,atk:0,atkType:0,spec:0,landT:0,manual:false},
   pet:{x:40,y:GROUND,vx:0,vy:0,face:1,t:0,cd:60,state:'follow',timer:0,frame:0},
-  en:[],fx:[],orbs:[],plats:[],nextPlat:300,pits:[],nextSeg:400,camY:0,safe:null,spawn:90,bossAt:35,flash:0,flashCol:'255,255,255',shake:0,toast:null,
+  en:[],fx:[],orbs:[],plats:[],nextPlat:300,pits:[],nextSeg:400,camY:0,safe:null,springs:[],levers:[],gates:[],boxes:[],ctrail:[],spawn:90,bossAt:35,flash:0,flashCol:'255,255,255',shake:0,toast:null,
   rain:[],flies:[],nums:[],shots:[],wshots:[],bolts:[],pillars:[],corpses:[],combo:{n:0,t:0},hz:[],ghostsE:[],icicles:[],rift:null,blizz:0,bubbles:[],spikes:[],rings:[],ghosts:[],
   stage:0,stageN:0,bossPhase:0,prevStage:0,fade:0,energy:60,special:0,portal:null,pinks:[],evolve:0};
 }
@@ -817,6 +817,7 @@ function overPit(x){for(const p of S.pits)if(x>p.x0+2&&x<p.x1-2)return p;return 
 function genSegment(x){const arcEnd=(Math.floor(x/STAGE_LEN)+1)*STAGE_LEN,local=x-(arcEnd-STAGE_LEN);
  if(local<260)return arcEnd-STAGE_LEN+260;
  if(x>arcEnd-1000)return arcEnd+320;
+ if(Math.random()<.5)return genPuzzle(x);
  const P=(px,py,w)=>S.plats.push({x:px,y:py,w});const r=Math.random();
  if(r<.3){if(Math.random()<.5)P(x+rnd(60,140),GROUND-rnd(34,48),rnd(50,80));return x+rnd(260,360);}
  if(r<.56){let cx=x+40;const n=Math.random()<.5?1:2;for(let i=0;i<n;i++){const w=rnd(40,54);S.pits.push({x0:cx,x1:cx+w});cx+=w+rnd(60,110);}return cx+40;}
@@ -842,6 +843,57 @@ function drawPits(st){S.pits.forEach(q=>{if(q.x1<S.cam-10||q.x0>S.cam+W+10)retur
  ctx.fillStyle=st.edge;ctx.fillRect(q.x0-2,GROUND,2,240);ctx.fillRect(q.x1,GROUND,2,240);
  ctx.fillStyle='#8a8a9a';for(let x=q.x0+2;x<q.x1-4;x+=7){ctx.beginPath();ctx.moveTo(x,GROUND+62);ctx.lineTo(x+3,GROUND+48);ctx.lineTo(x+6,GROUND+62);ctx.fill();}
  ctx.fillStyle='#ff3a3a';for(let x=q.x0+5;x<q.x1-4;x+=7)ctx.fillRect(x,GROUND+49,1,2);});}
+
+// ================= PLATFORMING / PUZZLES (springs, levers, gates, movers, crumble, rune boxes, coin trails) =================
+function coinArc(x0,y0,x1,y1,n,h){for(let i=0;i<n;i++){const t=n>1?i/(n-1):0;S.ctrail.push({x:x0+(x1-x0)*t,y:y0+(y1-y0)*t-Math.sin(t*Math.PI)*(h||0)});}}
+function genPuzzle(x){const P=(px,py,w,o)=>{const pl=Object.assign({x:px,y:py,w},o||{});S.plats.push(pl);return pl;};const r=Math.random();
+ if(r<.2){// SPRING to a high ledge with a coin trail
+  S.springs.push({x:x+60,t:0});coinArc(x+60,GROUND-30,x+60,GROUND-150,6,0);P(x+90,GROUND-150,140);coinArc(x+100,GROUND-162,x+220,GROUND-162,7,0);
+  S.boxes.push({x:x+160,y:GROUND-200,hit:0});P(x+260,GROUND-104,50);P(x+330,GROUND-56,50);return x+430;}
+ if(r<.42){// LEVER + GATE: climb up, pull the lever, the gate opens
+  let cx=x+20,cy=GROUND;for(let i=0;i<3;i++){cy-=28;P(cx,cy,52);cx+=66;}const lp=P(cx,cy-8,70);S.levers.push({x:cx+46,y:cy-8,on:0,id:S.t+x});
+  coinArc(x+30,GROUND-50,cx+30,cy-30,6,20);S.gates.push({x:cx+150,open:0,id:S.t+x,hint:0});return cx+230;}
+ if(r<.62){// MOVING PLATFORM over a wide pit
+  const w=170;S.pits.push({x0:x+40,x1:x+40+w});P(x+40+w/2-25,GROUND-30,50,{mv:{cx:x+40+w/2-25,cy:GROUND-30,ax:58,ay:0,sp:.022,ph:Math.random()*6},dx:0,dy:0});
+  coinArc(x+50,GROUND-60,x+40+w,GROUND-60,6,30);return x+w+90;}
+ if(r<.8){// CRUMBLING bridge
+  const w=180;S.pits.push({x0:x+40,x1:x+40+w});for(let i=0;i<3;i++)P(x+60+i*56,GROUND-24-(i%2)*14,42,{crumble:1,ct:0});coinArc(x+60,GROUND-48,x+200,GROUND-48,5,10);return x+w+90;}
+ // RUNE BOXES (hit from below / attack) + vertical lift
+ for(let i=0;i<3;i++)S.boxes.push({x:x+70+i*34,y:GROUND-62,hit:0});P(x+200,GROUND-40,50,{mv:{cx:x+200,cy:GROUND-90,ax:0,ay:50,sp:.025,ph:0},dx:0,dy:0});P(x+280,GROUND-150,90);coinArc(x+285,GROUND-162,x+360,GROUND-162,5,0);
+ return x+400;}
+function tickPuzzles(p,d,f){
+ S.plats.forEach(pl=>{if(pl.mv){const m=pl.mv,ph=S.t*m.sp+m.ph,nx=m.cx+Math.sin(ph)*m.ax,ny=m.cy+Math.sin(ph)*m.ay;pl.dx=nx-pl.x;pl.dy=ny-pl.y;pl.x=nx;pl.y=ny;}
+  if(pl.crumble){if(p.onPlat===pl&&p.ground)pl.ct++;else if(pl.ct>0&&pl.ct<30)pl.ct=Math.max(0,pl.ct-1);if(pl.ct>=34){pl.fall=(pl.fall||0)+1;pl.y+=pl.fall*.35;if(pl.fall===1){sfx('heavy');particles(pl.x+pl.w/2,pl.y,'#6a5a4a',10,3);}}}});
+ S.plats=S.plats.filter(pl=>!(pl.fall>60));
+ if(p.onPlat&&p.ground){p.x+=p.onPlat.dx||0;if(p.onPlat.mv)p.y=p.onPlat.y;}
+ // springs
+ S.springs.forEach(s=>{if(s.t>0)s.t--;if(Math.abs(p.x-s.x)<10&&p.y>=GROUND-3&&p.vy>=0&&!overPit(p.x)){p.vy=-8.6;p.ground=false;p.jumps=1;s.t=14;sfx('evolve');ring(s.x,GROUND-4,'#ffd35a',3,24,12,2);}});
+ // levers
+ S.levers.forEach(l=>{if(!l.on&&Math.abs(p.x-l.x)<12&&Math.abs(p.y-l.y)<20){l.on=1;sfx('evolve');toast('GATE OPENED!','#7affa0',true);S.shake=6;S.gates.forEach(g=>{if(g.id===l.id)g.opening=1;});}});
+ S.gates.forEach(g=>{if(g.opening&&g.open<1)g.open=Math.min(1,g.open+.025);
+  if(g.open<1){if(p.x>g.x-10&&p.x<g.x+4){p.x=g.x-10;p.vx=Math.min(p.vx,0);if(!g.hint){g.hint=1;toast('A sealed gate! Find the lever above ↑','#ffd35a',true);}}}});
+ // rune boxes: bump from below or hit with attack
+ S.boxes.forEach(b=>{if(b.hit)return;const top=p.y-d.h*.85;const hitBelow=p.vy<0&&Math.abs(p.x-b.x)<10&&top<b.y+10&&top>b.y-6;const hitAtk=p.atk>0&&Math.abs(p.x+p.face*12-b.x)<22&&Math.abs((p.y-d.h*.5)-b.y)<22;
+  if(hitBelow||hitAtk){b.hit=1;b.bump=10;if(hitBelow)p.vy=1;sfx('soul');const heal=Math.random()<.3;
+   if(heal)S.orbs.push({x:b.x,y:b.y-10,vx:rnd(-1,1),vy:-3,t:0,kind:'heal'});for(let i=0;i<5;i++)S.orbs.push({x:b.x,y:b.y-8,vx:rnd(-1.6,1.6),vy:rnd(-4,-2),t:0,kind:'coin',val:1});particles(b.x,b.y,'#ffd35a',12,3);}
+  });
+ S.boxes.forEach(b=>{if(b.bump>0)b.bump--;});
+ // coin trails
+ S.ctrail=S.ctrail.filter(r=>{if(Math.abs(r.x-p.x)<10+d.w*.25&&Math.abs(r.y-(p.y-d.h*.5))<d.h*.5+6){S.coins++;save.coins++;sfx('soul');S.fx.push({x:r.x,y:r.y,vx:0,vy:-1,life:10,col:'#fff6c0',s:2,g:0});return false;}return r.x>S.cam-40;});
+ ['springs','levers','gates','boxes'].forEach(k=>S[k]=S[k].filter(o=>o.x>S.cam-120));}
+function enemyBlocked(x){for(const g of S.gates)if(g.open<1&&Math.abs(x-g.x)<10)return true;return false;}
+function drawPuzzles(){
+ S.springs.forEach(s=>{const c=s.t>0?Math.sin(s.t/14*Math.PI)*4:0;ctx.fillStyle='#3a3a44';ctx.fillRect(s.x-7,GROUND-3,14,3);ctx.fillStyle='#c8c8d8';for(let i=0;i<3;i++)ctx.fillRect(s.x-5,GROUND-5-i*3+c*.5*i/2,10,1);
+  ctx.fillStyle='#ff3a5a';ctx.fillRect(s.x-8,GROUND-13+c,16,3);ctx.fillStyle='#ffd0d8';ctx.fillRect(s.x-7,GROUND-13+c,14,1);});
+ S.levers.forEach(l=>{ctx.fillStyle='#4a3a2a';ctx.fillRect(l.x-6,l.y-4,12,4);ctx.save();ctx.translate(l.x,l.y-4);ctx.rotate(l.on?.7:-.7);ctx.fillStyle='#8a8a9a';ctx.fillRect(-1,-14,2,14);ctx.fillStyle=l.on?'#7affa0':'#ff4a4a';ctx.fillRect(-3,-17,6,5);ctx.restore();
+  if(!l.on){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.25+Math.sin(S.t*.15)*.15;ctx.fillStyle='#ff4a4a';ctx.beginPath();ctx.arc(l.x,l.y-14,9,0,7);ctx.fill();ctx.restore();}});
+ S.gates.forEach(g=>{if(g.open>=1)return;const h=(1-g.open);const top=GROUND-240;ctx.fillStyle='#1a1420';ctx.fillRect(g.x-6,top+(GROUND-top)*(1-h),12,(GROUND-top)*h);
+  ctx.fillStyle='#3a3048';for(let y=GROUND-6;y>top+(GROUND-top)*(1-h);y-=12)ctx.fillRect(g.x-6,y,12,2);ctx.fillStyle='#ff4a4a';ctx.fillRect(g.x-1,GROUND-40*h-20,2,6);
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.15;ctx.fillStyle='#ff4a4a';ctx.fillRect(g.x-8,top,16,GROUND-top);ctx.restore();});
+ S.boxes.forEach(b=>{const by=b.y-(b.bump>0?Math.sin(b.bump/10*Math.PI)*4:0);ctx.fillStyle=b.hit?'#3a3030':'#8a5a10';ctx.fillRect(b.x-8,by-8,16,16);ctx.fillStyle=b.hit?'#4a4040':'#ffd35a';ctx.fillRect(b.x-8,by-8,16,2);ctx.fillRect(b.x-8,by-8,2,16);
+  ctx.fillStyle=b.hit?'#2a2222':'#5a3a08';ctx.fillRect(b.x-8,by+6,16,2);ctx.fillRect(b.x+6,by-8,2,16);if(!b.hit){ctx.fillStyle=Math.floor(S.t/10)%2?'#fff6c0':'#ffffff';ctx.fillRect(b.x-1,by-5,2,2);ctx.fillRect(b.x-3,by-3,6,2);ctx.fillRect(b.x-1,by-1,2,5);}});
+ S.ctrail.forEach(r=>{const sp=Math.abs(Math.cos(S.t*.12+r.x*.05));ctx.fillStyle='#8a5a00';ctx.fillRect((r.x-2.5*sp-1)|0,(r.y-3)|0,Math.max(1,5*sp+2)|0,7);ctx.fillStyle='#ffd35a';ctx.fillRect((r.x-2.5*sp)|0,(r.y-2)|0,Math.max(1,5*sp)|0,5);});
+ S.plats.forEach(pl=>{if(pl.crumble&&pl.ct>20){ctx.fillStyle='rgba(255,80,60,.5)';ctx.fillRect(pl.x,pl.y,pl.w,2);}if(pl.mv){ctx.fillStyle='#ffd35a';ctx.fillRect(pl.x+pl.w/2-2,pl.y+9,4,2);}});}
 
 // ================= HELPERS =================
 const form=()=>FORMS[S.p.form];
@@ -907,11 +959,12 @@ function update(){
   else if(f.djump&&p.jumps<2){p.vy=-f.jump*.92;p.jumps=2;sfx('djump');ring(p.x,p.y-4,f.glow,3,26,18,2);ring(p.x,p.y-4,'#fff',2,16,12,1);particles(p.x,p.y,f.glow,14,3);}
  }
  p.vy+=.22;if(!input.a&&p.vy<0)p.vy+=.14;if(p.spec>0)p.vy=Math.min(p.vy,0)*.5-0.05;
- const oy=p.y,wasG=p.ground,fallV=p.vy;p.x+=p.vx;p.y+=p.vy;p.ground=false;
+ const oy=p.y,wasG=p.ground,fallV=p.vy;const onP=p.onPlat;p.x+=p.vx;p.y+=p.vy;p.ground=false;p.onPlat=null;
  if(p.x<S.cam+8)p.x=S.cam+8;
  if(p.y>=GROUND&&oy<=GROUND+1&&!overPit(p.x)){p.y=GROUND;p.vy=0;p.ground=true;p.jumps=0;}
  tickLevel(p,pdims(f));
- for(const pl of S.plats){if(fallV>=0&&oy<=pl.y&&p.y>=pl.y&&p.x>pl.x-4&&p.x<pl.x+pl.w+4){p.y=pl.y;p.vy=0;p.ground=true;p.jumps=0;}}
+ for(const pl of S.plats){if(pl.fall)continue;const py0=onP===pl?pl.y-(pl.dy||0):pl.y;if(fallV>=0&&oy<=py0+1&&p.y>=pl.y-1&&p.x>pl.x-4&&p.x<pl.x+pl.w+4){p.y=pl.y;p.vy=0;p.ground=true;p.jumps=0;p.onPlat=pl;}}
+ tickPuzzles(p,pdims(f),f);
  if(p.ground&&!wasG&&fallV>2){dust(p.x,p.y,8+fallV*2);sfx('land');p.landT=8;if(fallV>4.5)S.shake=Math.max(S.shake,3);}
  if(p.landT>0)p.landT--;
  if(!p.ground&&S.t%3===0)S.ghosts.push({x:p.x,y:p.y,face:p.face,f:p.form,life:10});
@@ -1033,7 +1086,7 @@ function update(){
   if((k==='walk'||k==='charge')&&(e.vy||e.y<GROUND)){e.vy+=.25;e.y+=e.vy;if(e.y>=GROUND){e.y=GROUND;e.vy=0;}}
   e.vx*=.85;
   const pd=pdims(form());
-  if(e.v.kind!=='fly'&&e.v.kind!=='float'&&e.y>=GROUND-2&&overPit(e.x))e.x=e.ox;
+  if(e.v.kind!=='fly'&&e.v.kind!=='float'&&e.y>=GROUND-2&&(overPit(e.x)||enemyBlocked(e.x)))e.x=e.ox;
   if(p.inv<=0&&overlap(pBox(),hitbox(e.x,e.y,e.w*.65,e.h*.8)))hurtP(e.v.dmg+Math.floor(S.stageN/2),Math.sign(-dx));
  });
  // deaths
@@ -1156,7 +1209,7 @@ function draw(){
  ctx.save();ctx.globalCompositeOperation='lighter';S.flies.forEach(fl=>{const a=(Math.sin(fl.t*.08)+1)/2;ctx.fillStyle=st.fly;ctx.globalAlpha=a*.25;ctx.fillRect((fl.x-2)|0,(fl.y-2)|0,5,5);ctx.globalAlpha=a*.9;ctx.fillRect(fl.x|0,fl.y|0,1,1);});ctx.restore();ctx.globalAlpha=1;
  ctx.translate(Math.round(-S.cam+sk),Math.round(sk2-S.camY));
  // ground
- const tile=bg.tiles[S.stage];for(let gx=Math.floor(S.cam/64)*64-64;gx<S.cam+W+64;gx+=64)ctx.drawImage(tile,gx,GROUND);ctx.fillStyle=st.ground;ctx.fillRect(S.cam-64,GROUND+tile.height,W+128,240);drawPits(st);
+ const tile=bg.tiles[S.stage];for(let gx=Math.floor(S.cam/64)*64-64;gx<S.cam+W+64;gx+=64)ctx.drawImage(tile,gx,GROUND);ctx.fillStyle=st.ground;ctx.fillRect(S.cam-64,GROUND+tile.height,W+128,240);drawPits(st);drawPuzzles();
  // platforms
  S.plats.forEach(pl=>{ctx.fillStyle=st.soil;ctx.fillRect(pl.x|0,pl.y|0,pl.w|0,9);ctx.fillStyle=st.ground;for(let i=2;i<pl.w-2;i+=7)ctx.fillRect((pl.x+i)|0,(pl.y+3)|0,5,3);ctx.fillStyle="#000";ctx.globalAlpha=.4;ctx.fillRect(pl.x|0,(pl.y+8)|0,pl.w|0,1);ctx.globalAlpha=1;ctx.fillStyle=st.edge;ctx.fillRect(pl.x|0,pl.y|0,pl.w|0,2);
   ctx.fillStyle=st.soil;ctx.fillRect((pl.x+2)|0,(pl.y+6)|0,(pl.w-4)|0,2);ctx.fillStyle=st.ground;for(let i=4;i<pl.w;i+=7)ctx.fillRect((pl.x+i)|0,(pl.y+6)|0,1,4+(i%5));});
@@ -1368,7 +1421,7 @@ $('quit').onclick=()=>{persist();toTitle();};$('toTitle').onclick=()=>{toTitle()
 function toTitle(){mode='title';S=newGame();S.demo=true;$('coinT').textContent=save.coins;refreshCont();show('title');buildPetCards();}
 function toSelect(){audioInit();mode='title';buildCharCards();buildWepCards();selTab('chars');show('select');buildPetCards();$('buyMsg').textContent='';}
 $('play').onclick=()=>{contRun=false;toSelect();};$('back').onclick=()=>show('title');
-window.G={get save(){return save},pickHero:h=>pickHero(h),HEROES,setWep:i=>setWep(i),persist:()=>persist(),get S(){return S},spawn:(...a)=>spawn(...a),pickFoe:(...a)=>pickFoe(...a),STAGES,STAGE_LEN,get W(){return W}};
+window.G={genPuzzle:x=>genPuzzle(x),get save(){return save},pickHero:h=>pickHero(h),HEROES,setWep:i=>setWep(i),persist:()=>persist(),get S(){return S},spawn:(...a)=>spawn(...a),pickFoe:(...a)=>pickFoe(...a),STAGES,STAGE_LEN,get W(){return W}};
 let contRun=false;
 function startGame(){audioInit();setWep(wep);S=newGame();
  if(contRun&&save.run){const n=save.run.stageN||0;S.stageN=n;S.stage=n%STAGES.length;S.p.x=S.cam=S.dist=n*STAGE_LEN+10;S.p.x+=70;S.p.form=Math.min(29,save.run.form||0);S.p.max=S.p.hp=form().hp;S.kills=save.run.kills||0;}
